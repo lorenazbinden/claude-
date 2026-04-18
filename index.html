@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VademecumIA — Carruseles Instagram</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0a0a0a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 20px 48px;
+      font-family: 'Inter', sans-serif;
+      color: white;
+    }
+
+    .app-title {
+      color: rgba(255,255,255,0.4);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    /* ── Nav controls ── */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .btn {
+      background: #111E30;
+      color: white;
+      border: 1px solid rgba(43,191,191,0.3);
+      padding: 10px 26px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: all 0.2s;
+    }
+    .btn:hover { background: #2BBFBF; color: #060D1B; border-color: #2BBFBF; }
+    .counter {
+      color: rgba(255,255,255,0.4);
+      font-size: 13px;
+      font-weight: 600;
+      min-width: 44px;
+      text-align: center;
+    }
+
+    /* ── Viewport that clips the scaled slide ── */
+    .viewport {
+      width: 540px;
+      height: 540px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 6px;
+      box-shadow: 0 32px 96px rgba(0,0,0,0.85);
+    }
+
+    /* ── Each slide: 1080×1080 scaled 50% ── */
+    .slide {
+      position: absolute;
+      top: 0; left: 0;
+      width: 1080px;
+      height: 1080px;
+      transform: scale(0.5);
+      transform-origin: top left;
+      display: none;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background: #060D1B;
+    }
+    .slide.active { display: block; }
+
+    /* Subtle grid */
+    .grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(43,191,191,0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(43,191,191,0.035) 1px, transparent 1px);
+      background-size: 72px 72px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Glow blobs */
+    .glow {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Content above overlays */
+    .slide > *:not(.grid):not(.glow) { position: relative; z-index: 2; }
+
+    /* ── Footer (all slides) ── */
+    .footer {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 80px;
+      background: rgba(0,0,0,0.55);
+      border-top: 1px solid rgba(43,191,191,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 60px;
+      z-index: 20;
+    }
+    .f-handle { color: rgba(255,255,255,0.38); font-size: 22px; font-weight: 500; letter-spacing: 0.02em; }
+    .f-tag    { color: #2ECC8A; font-size: 21px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+
+    /* ── Dot indicators ── */
+    .dots {
+      position: absolute;
+      bottom: 26px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 21;
+    }
+    .dot { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.18); }
+    .dot.on { background: rgba(255,255,255,0.85); width: 28px; }
+    .dot:not(.on) { width: 8px; }
+
+    /* ── Badge pill ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 13px 30px;
+      border-radius: 100px;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* ── Terminal / content box ── */
+    .terminal {
+      background: #070E1A;
+      border: 1px solid rgba(43,191,191,0.18);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .t-bar {
+      background: #0D1924;
+      padding: 18px 30px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 1px solid rgba(43,191,191,0.1);
+    }
+    .traffic { display: flex; gap: 9px; }
+    .td { width: 14px; height: 14px; border-radius: 50%; }
+    .td-r { background: #FF5F57; }
+    .td-y { background: #FFBD2E; }
+    .td-g { background: #28C840; }
+    .t-title { color: rgba(255,255,255,0.38); font-size: 19px; font-weight: 600; letter-spacing: 0.05em; }
+    .t-body {
+      padding: 30px 36px 34px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 24px;
+      line-height: 1.8;
+      color: #7A9AB8;
+    }
+    .tc { color: #2BBFBF; font-weight: 600; }
+    .to { color: #F7931E; font-weight: 600; }
+    .tg { color: #2ECC8A; font-weight: 600; }
+    .tw { color: #FFFFFF;  font-weight: 600; }
+
+    /* ── Tool card ── */
+    .tool-card {
+      background: linear-gradient(140deg, #0D1A2E 0%, #0F1E32 100%);
+      border: 1.5px solid rgba(43,191,191,0.18);
+      border-radius: 26px;
+      padding: 44px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+      box-shadow: 0 28px 72px rgba(0,0,0,0.6), 0 0 60px rgba(43,191,191,0.05);
+    }
+    .tc-row { display: flex; align-items: center; gap: 26px; }
+    .tc-icon {
+      width: 88px; height: 88px;
+      background: linear-gradient(135deg, rgba(43,191,191,0.16), rgba(43,191,191,0.04));
+      border: 1.5px solid rgba(43,191,191,0.32);
+      border-radius: 22px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 44px;
+      flex-shrink: 0;
+    }
+    .tc-name { font-size: 34px; font-weight: 800; color: white; }
+    .tc-sub  { font-size: 22px; font-weight: 600; color: #2BBFBF; margin-top: 5px; }
+    .tc-tags { display: flex; gap: 12px; flex-wrap: wrap; }
+    .tc-tag {
+      padding: 8px 20px;
+      border-radius: 100px;
+      border: 1px solid rgba(43,191,191,0.18);
+      background: rgba(43,191,191,0.06);
+      color: rgba(255,255,255,0.5);
+      font-size: 20px; font-weight: 500;
+    }
+    .tc-tag.hi { border-color: rgba(46,204,138,0.32); background: rgba(46,204,138,0.09); color: #2ECC8A; font-weight: 600; }
+
+
+    /* ════════════════════════════════════
+       SLIDE 1 — COVER
+    ════════════════════════════════════ */
+    #s1 { background: linear-gradient(155deg, #060D1B 0%, #091525 55%, #060D1B 100%); }
+
+    .s1-visual {
+      height: 500px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .s1-center {
+      width: 230px; height: 230px;
+      background: linear-gradient(140deg, #0D1A2E, #1B2E4B);
+      border: 2px solid rgba(43,191,191,0.42);
+      border-radius: 52px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 112px;
+      position: relative; z-index: 3;
+      box-shadow: 0 0 90px rgba(43,191,191,0.18), 0 0 180px rgba(43,191,191,0.07), inset 0 1px 0 rgba(255,255,255,0.07);
+    }
+    .ftag {
+      position: absolute;
+      padding: 14px 28px;
+      border-radius: 100px;
+      font-size: 22px;
+      font-weight: 700;
+      backdrop-filter: blur(12px);
+      z-index: 4;
+      border: 1.5px solid;
+    }
+    .ft1 { top: 90px;  left: 88px;  color: #2ECC8A; border-color: rgba(46,204,138,0.4);  background: rgba(46,204,138,0.09); }
+    .ft2 { top: 110px; right: 88px; color: #F7931E; border-color: rgba(247,147,30,0.4); background: rgba(247,147,30,0.09); }
+    .ft3 { bottom: 110px; left: 100px; color: #2BBFBF; border-color: rgba(43,191,191,0.4); background: rgba(43,191,191,0.09); }
+    .ft4 { bottom: 90px;  right: 96px; color: #C9A227; border-color: rgba(201,162,39,0.4);  background: rgba(201,162,39,0.09); }
+
+    .s1-body { padding: 0 64px 100px; }
+    .s1-pre {
+      font-size: 22px; font-weight: 700;
+      color: #2BBFBF;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+    .s1-title {
+      font-size: 98px; font-weight: 900;
+      line-height: 0.95;
+      color: white;
+      text-transform: uppercase;
+      letter-spacing: -0.025em;
+    }
+    .s1-title em { color: #2ECC8A; font-style: normal; }
+    .s1-sub { margin-top: 30px; font-size: 28px; color: rgba(255,255,255,0.4); font-weight: 500; }
+    .s1-url {
+      position: absolute;
+      bottom: 90px; right: 64px;
+      display: flex; align-items: center; gap: 10px;
+      color: rgba(255,255,255,0.28); font-size: 20px; font-weight: 600;
+      z-index: 5;
+    }
+    .s1-url-dot { width: 8px; height: 8px; border-radius: 50%; background: #2BBFBF; }
+
+
+    /* ════════════════════════════════════
+       SLIDE 2 — HOOK
+    ════════════════════════════════════ */
+    .s2-flow-area {
+      height: 490px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 60px;
+      position: relative;
+    }
+    .flow { display: flex; align-items: center; position: relative; z-index: 3; }
+    .fnode {
+      width: 152px; height: 152px;
+      background: linear-gradient(135deg, #0D1A2E, #111E30);
+      border: 1.5px solid rgba(43,191,191,0.26);
+      border-radius: 26px;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 10px;
+      color: white; font-size: 22px; font-weight: 700;
+      position: relative;
+      box-shadow: 0 0 40px rgba(43,191,191,0.07);
+      flex-shrink: 0;
+    }
+    .fnode-num {
+      position: absolute; top: -15px; right: -15px;
+      width: 34px; height: 34px;
+      background: #2BBFBF; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: #060D1B; font-size: 16px; font-weight: 800;
+    }
+    .fnode-icon { font-size: 42px; }
+    .fnode.last { border-color: rgba(46,204,138,0.38); box-shadow: 0 0 40px rgba(46,204,138,0.1); }
+    .fnode.last .fnode-num { background: #2ECC8A; }
+    .farrow {
+      width: 60px; height: 2px;
+      background: linear-gradient(90deg, rgba(43,191,191,0.45), rgba(43,191,191,0.12));
+      position: relative; flex-shrink: 0;
+    }
+    .farrow::after {
+      content: '';
+      position: absolute; right: -1px; top: -5px;
+      border-left: 11px solid rgba(43,191,191,0.45);
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+    }
+    .s2-stmt { padding: 0 64px 100px; }
+    .stmt-h {
+      font-size: 80px; font-weight: 900;
+      color: white;
+      text-transform: uppercase;
+      line-height: 1.0;
+      letter-spacing: -0.025em;
+    }
+    .stmt-h .ac { color: #2BBFBF; }
+    .stmt-sub {
+      margin-top: 26px;
+      font-size: 27px; color: rgba(255,255,255,0.45);
+      line-height: 1.55; max-width: 850px;
+    }
+
+
+    /* ════════════════════════════════════
+       CONTENT SLIDES 3–5
+    ════════════════════════════════════ */
+    .cs-inner {
+      padding: 52px 64px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 30px;
+    }
+    .cs-headline {
+      padding: 30px 64px 0;
+    }
+    .cs-headline h2 {
+      font-size: 80px; font-weight: 900;
+      color: white;
+      text-transform: uppercase;
+      line-height: 1.0;
+      letter-spacing: -0.025em;
+    }
+    .arr { color: #2BBFBF; }
+    .cs-box { padding: 28px 64px 0; }
+
+
+    /* ════════════════════════════════════
+       SLIDE 6 — CTA
+    ════════════════════════════════════ */
+    #s6 { background: linear-gradient(155deg, #060D1B 0%, #091525 50%, #060D1B 100%); }
+    .cta-wrap {
+      padding: 96px 64px 100px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative; z-index: 3;
+    }
+    .cta-badge {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 14px 34px;
+      border-radius: 100px;
+      border: 1.5px solid rgba(46,204,138,0.32);
+      background: rgba(46,204,138,0.08);
+      color: #2ECC8A;
+      font-size: 22px; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      margin-bottom: 52px;
+    }
+    .cta-title {
+      font-size: 100px; font-weight: 900;
+      line-height: 0.95;
+      text-transform: uppercase;
+      letter-spacing: -0.025em;
+      color: white; margin-bottom: 36px;
+    }
+    .cta-title span { color: #2BBFBF; }
+    .cta-desc {
+      font-size: 29px; color: rgba(255,255,255,0.45);
+      line-height: 1.55; margin-bottom: 60px;
+      max-width: 740px;
+    }
+    .cta-btn {
+      display: inline-flex; align-items: center; gap: 14px;
+      background: linear-gradient(135deg, #2BBFBF, #1a9696);
+      color: #060D1B;
+      font-size: 28px; font-weight: 800;
+      padding: 30px 64px;
+      border-radius: 100px;
+      letter-spacing: 0.03em; text-transform: uppercase;
+      box-shadow: 0 0 60px rgba(43,191,191,0.28);
+    }
+    .cta-url {
+      margin-top: 40px;
+      color: rgba(255,255,255,0.28);
+      font-size: 24px; font-weight: 500; letter-spacing: 0.06em;
+    }
+
+
+    /* ── Keyboard hint ── */
+    .hint {
+      margin-top: 18px;
+      color: #3a3a3a;
+      font-size: 13px; text-align: center;
+    }
+    .hint kbd {
+      background: #1a1a1a; border: 1px solid #2a2a2a;
+      border-radius: 4px; padding: 2px 7px;
+      font-family: inherit; color: #666;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-title">VademecumIA · Carruseles Instagram</div>
+
+<div class="controls">
+  <button class="btn" onclick="prev()">← Anterior</button>
+  <span class="counter" id="cnt">1 / 6</span>
+  <button class="btn" onclick="next()">Siguiente →</button>
+</div>
+
+<div class="viewport">
+
+  <!-- ══════════════════════════════
+       SLIDE 1 — COVER
+  ══════════════════════════════ -->
+  <div class="slide active" id="s1">
+    <div class="grid"></div>
+    <div class="glow" style="width:520px;height:520px;background:radial-gradient(circle,rgba(43,191,191,0.13),transparent 70%);top:60px;left:260px;"></div>
+    <div class="glow" style="width:380px;height:380px;background:radial-gradient(circle,rgba(30,58,95,0.45),transparent 70%);top:0;right:0;"></div>
+
+    <div class="s1-visual">
+      <div class="ftag ft1">🤖 ChatGPT</div>
+      <div class="ftag ft2">⚡ Automatización</div>
+      <div class="ftag ft3">📊 Analítica</div>
+      <div class="ftag ft4">✨ Claude</div>
+      <div class="s1-center">🧠</div>
+    </div>
+
+    <div class="s1-body">
+      <div class="s1-pre">VademecumIA · Directorio IA</div>
+      <div class="s1-title">5 HERRAMIENTAS<br>DE <em>IA</em> PARA<br>TU NEGOCIO</div>
+      <div class="s1-sub">Las más usadas por emprendedores en 2025</div>
+    </div>
+
+    <div class="s1-url">
+      <div class="s1-url-dot"></div>
+      <span>vademecumia.com.ar</span>
+    </div>
+
+    <div class="footer">
+      <span class="f-handle">@vademecumia</span>
+      <span class="f-tag">DIRECTORIO IA</span>
+    </div>
+    <div class="dots">
+      <div class="dot on"></div><div class="dot"></div><div class="dot"></div>
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SLIDE 2 — HOOK
+  ══════════════════════════════ -->
+  <div class="slide" id="s2">
+    <div class="grid"></div>
+    <div class="glow" style="width:540px;height:540px;background:radial-gradient(circle,rgba(43,191,191,0.09),transparent 70%);top:80px;left:50%;transform:translateX(-50%);"></div>
+
+    <div class="s2-flow-area">
+      <div class="flow">
+        <div class="fnode">
+          <div class="fnode-num">1</div>
+          <div class="fnode-icon">🎯</div>
+          <span>Tarea</span>
+        </div>
+        <div class="farrow"></div>
+        <div class="fnode">
+          <div class="fnode-num">2</div>
+          <div class="fnode-icon">🤖</div>
+          <span>IA</span>
+        </div>
+        <div class="farrow"></div>
+        <div class="fnode">
+          <div class="fnode-num">3</div>
+          <div class="fnode-icon">⚡</div>
+          <span>Output</span>
+        </div>
+        <div class="farrow"></div>
+        <div class="fnode last">
+          <div class="fnode-num">4</div>
+          <div class="fnode-icon">💰</div>
+          <span>Resultado</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="s2-stmt">
+      <div class="stmt-h">NO ES SABER DE IA.<br>ES <span class="ac">USARLA</span> HOY.</div>
+      <div class="stmt-sub">Estas 5 herramientas ya las usan miles de emprendedores. Podés arrancar gratis, ahora mismo.</div>
+    </div>
+
+    <div class="footer">
+      <span class="f-handle">@vademecumia</span>
+      <span class="f-tag">DIRECTORIO IA</span>
+    </div>
+    <div class="dots">
+      <div class="dot"></div><div class="dot on"></div><div class="dot"></div>
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SLIDE 3 — HERRAMIENTA 1: ChatGPT
+  ══════════════════════════════ -->
+  <div class="slide" id="s3">
+    <div class="grid"></div>
+    <div class="glow" style="width:320px;height:320px;background:radial-gradient(circle,rgba(247,147,30,0.08),transparent 70%);top:50px;right:50px;"></div>
+
+    <div class="cs-inner">
+      <div class="badge" style="color:#C9A227;border:1.5px solid rgba(201,162,39,0.48);background:rgba(201,162,39,0.1);">
+        HERRAMIENTA 1 / Generación de texto
+      </div>
+      <div class="tool-card">
+        <div class="tc-row">
+          <div class="tc-icon">🤖</div>
+          <div>
+            <div class="tc-name">ChatGPT</div>
+            <div class="tc-sub">OpenAI · Freemium</div>
+          </div>
+        </div>
+        <div class="tc-tags">
+          <span class="tc-tag">Redacción</span>
+          <span class="tc-tag">Atención al cliente</span>
+          <span class="tc-tag">Brainstorming</span>
+          <span class="tc-tag hi">+500M usuarios</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cs-headline">
+      <h2><span class="arr">→</span> ESCRIBÍ MÁS<br>&nbsp;&nbsp;EN MENOS TIEMPO <span class="arr">←</span></h2>
+    </div>
+
+    <div class="cs-box">
+      <div class="terminal">
+        <div class="t-bar">
+          <div class="traffic"><div class="td td-r"></div><div class="td td-y"></div><div class="td td-g"></div></div>
+          <span class="t-title">✦ VademecumIA · Cómo usarla</span>
+        </div>
+        <div class="t-body">
+          Usala para <span class="tc">emails de ventas</span>, <span class="to">posts de redes</span><br>
+          y responder clientes en segundos.<br>
+          <span class="tg">Gratis</span> con GPT-4o · Sin registro para empezar.
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span class="f-handle">@vademecumia</span>
+      <span class="f-tag">DIRECTORIO IA</span>
+    </div>
+    <div class="dots">
+      <div class="dot"></div><div class="dot"></div><div class="dot on"></div>
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SLIDE 4 — HERRAMIENTA 2: Claude
+  ══════════════════════════════ -->
+  <div class="slide" id="s4">
+    <div class="grid"></div>
+    <div class="glow" style="width:320px;height:320px;background:radial-gradient(circle,rgba(247,147,30,0.1),transparent 70%);top:50px;left:50px;"></div>
+
+    <div class="cs-inner">
+      <div class="badge" style="color:#F7931E;border:1.5px solid rgba(247,147,30,0.48);background:rgba(247,147,30,0.1);">
+        HERRAMIENTA 2 / Análisis &amp; Estrategia
+      </div>
+      <div class="tool-card" style="border-color:rgba(247,147,30,0.2);">
+        <div class="tc-row">
+          <div class="tc-icon" style="border-color:rgba(247,147,30,0.38);background:linear-gradient(135deg,rgba(247,147,30,0.14),rgba(247,147,30,0.04));">✦</div>
+          <div>
+            <div class="tc-name">Claude</div>
+            <div class="tc-sub" style="color:#F7931E;">Anthropic · Freemium</div>
+          </div>
+        </div>
+        <div class="tc-tags">
+          <span class="tc-tag">Análisis profundo</span>
+          <span class="tc-tag">Documentos largos</span>
+          <span class="tc-tag">Código</span>
+          <span class="tc-tag hi" style="color:#F7931E;border-color:rgba(247,147,30,0.32);background:rgba(247,147,30,0.09);">Muy preciso</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cs-headline">
+      <h2><span class="arr" style="color:#F7931E;">→</span> TU ESTRATEGA<br>&nbsp;&nbsp;DIGITAL CON IA <span class="arr" style="color:#F7931E;">←</span></h2>
+    </div>
+
+    <div class="cs-box">
+      <div class="terminal" style="border-color:rgba(247,147,30,0.18);">
+        <div class="t-bar" style="background:#12100A;border-color:rgba(247,147,30,0.1);">
+          <div class="traffic"><div class="td td-r"></div><div class="td td-y"></div><div class="td td-g"></div></div>
+          <span class="t-title">✦ VademecumIA · Cómo usarla</span>
+        </div>
+        <div class="t-body">
+          Ideal para <span class="to">analizar tu competencia</span>,<br>
+          <span class="tc">crear estrategias</span> y leer docs de 200k palabras.<br>
+          <span class="tg">Probalo gratis</span> en claude.ai
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span class="f-handle">@vademecumia</span>
+      <span class="f-tag">DIRECTORIO IA</span>
+    </div>
+    <div class="dots">
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      <div class="dot on"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SLIDE 5 — HERRAMIENTA 3: Canva IA
+  ══════════════════════════════ -->
+  <div class="slide" id="s5">
+    <div class="grid"></div>
+    <div class="glow" style="width:320px;height:320px;background:radial-gradient(circle,rgba(201,162,39,0.1),transparent 70%);top:50px;right:50px;"></div>
+
+    <div class="cs-inner">
+      <div class="badge" style="color:#C9A227;border:1.5px solid rgba(201,162,39,0.48);background:rgba(201,162,39,0.1);">
+        HERRAMIENTA 3 / Diseño &amp; Visual
+      </div>
+      <div class="tool-card" style="border-color:rgba(201,162,39,0.2);">
+        <div class="tc-row">
+          <div class="tc-icon" style="border-color:rgba(201,162,39,0.38);background:linear-gradient(135deg,rgba(201,162,39,0.14),rgba(201,162,39,0.04));">🎨</div>
+          <div>
+            <div class="tc-name">Canva IA</div>
+            <div class="tc-sub" style="color:#C9A227;">Canva · Freemium</div>
+          </div>
+        </div>
+        <div class="tc-tags">
+          <span class="tc-tag">Diseño</span>
+          <span class="tc-tag">Social Media</span>
+          <span class="tc-tag">Presentaciones</span>
+          <span class="tc-tag hi" style="color:#C9A227;border-color:rgba(201,162,39,0.32);background:rgba(201,162,39,0.09);">Sin experiencia</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cs-headline">
+      <h2><span class="arr" style="color:#C9A227;">→</span> DISEÑOS PRO<br>&nbsp;&nbsp;EN MINUTOS <span class="arr" style="color:#C9A227;">←</span></h2>
+    </div>
+
+    <div class="cs-box">
+      <div class="terminal" style="border-color:rgba(201,162,39,0.18);">
+        <div class="t-bar" style="background:#100E07;border-color:rgba(201,162,39,0.1);">
+          <div class="traffic"><div class="td td-r"></div><div class="td td-y"></div><div class="td td-g"></div></div>
+          <span class="t-title">✦ VademecumIA · Cómo usarla</span>
+        </div>
+        <div class="t-body">
+          Generá <span class="to">imágenes con IA</span>, creá<br>
+          <span class="tc">carruseles de Instagram</span> y presentaciones pro.<br>
+          <span class="tg">Gratis</span> para empezar hoy mismo.
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span class="f-handle">@vademecumia</span>
+      <span class="f-tag">DIRECTORIO IA</span>
+    </div>
+    <div class="dots">
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      <div class="dot"></div><div class="dot on"></div><div class="dot"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SLIDE 6 — CTA
+  ══════════════════════════════ -->
+  <div class="slide" id="s6">
+    <div class="grid"></div>
+    <div class="glow" style="width:720px;height:720px;background:radial-gradient(circle,rgba(43,191,191,0.09),transparent 70%);top:50%;left:50%;transform:translate(-50%,-50%);"></div>
+
+    <div class="cta-wrap">
+      <div class="cta-badge">✦ Directorio IA Gratuito</div>
+      <div class="cta-title">+500<br><span>HERRAMIENTAS</span><br>EN UN LUGAR</div>
+      <div class="cta-desc">Encontrá la herramienta de IA perfecta para tu negocio. Categorías, videos y guías gratis.</div>
+      <div class="cta-btn">→ Explorá el Directorio</div>
+      <div class="cta-url">vademecumia.com.ar</div>
+    </div>
+
+    <div class="footer">
+      <span class="f-handle">@vademecumia</span>
+      <span class="f-tag">DIRECTORIO IA</span>
+    </div>
+    <div class="dots">
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      <div class="dot"></div><div class="dot"></div><div class="dot on"></div>
+    </div>
+  </div>
+
+</div><!-- /viewport -->
+
+<p class="hint">
+  Teclas <kbd>←</kbd> <kbd>→</kbd> para navegar ·
+  Para exportar: DevTools (F12) → ícono de dispositivo → 1080×1080 → captura de pantalla
+</p>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  let cur = 0;
+  const total = slides.length;
+
+  function go(n) {
+    slides[cur].classList.remove('active');
+    cur = ((n % total) + total) % total;
+    slides[cur].classList.add('active');
+    document.getElementById('cnt').textContent = `${cur + 1} / ${total}`;
+  }
+
+  function next() { go(cur + 1); }
+  function prev() { go(cur - 1); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') next();
+    if (e.key === 'ArrowLeft')  prev();
+  });
+</script>
+</body>
+</html>
